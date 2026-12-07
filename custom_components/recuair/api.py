@@ -293,6 +293,4 @@ class RecuairApi:
         data["filter_reset_available"] = filter_exhausted or any(
             _FILTER_WARNING_PATTERN.search(warning) for warning in warnings
         )
-        if filter_exhausted and data.get("ventilation_intensity") == 0:
-            data["power_on"] = False
         return data

@@ -16,7 +16,6 @@ const RECUAIR_TEXT = {
     "firmwareChip": "Nový firmware {version}",
     "filterChip": "Výměna filtrů",
     "filterExpired": "Filtr vyčerpaný",
-    "filterStopped": "Filtr vyčerpaný – jednotka vypnutá",
     "filterDays": "Filtry: zbývá {days} dnů",
     "confirmFirmware": "Chcete aktualizovat firmware z {from} na {to}?",
     "confirmFilter": "Chcete resetovat stav filtru po jeho výměně?",
@@ -66,7 +65,6 @@ const RECUAIR_TEXT = {
     "firmwareChip": "New firmware {version}",
     "filterChip": "Replace filters",
     "filterExpired": "Filter expired",
-    "filterStopped": "Filter expired – unit stopped",
     "filterDays": "Filters: {days} days remaining",
     "confirmFirmware": "Update firmware from {from} to {to}?",
     "confirmFilter": "Reset the filter reminder after replacing the filters?",
@@ -732,6 +730,7 @@ class RecuairDashboard extends HTMLElement {
         .metric { text-align: center; padding: 8px 2px; }
         .metric label { display: block; color: var(--primary-color); font-size: .85rem; margin-bottom: 4px; }
         .metric strong { font-size: 1.35rem; font-weight: 400; }
+        .metric-error strong { color: var(--error-color, #db4437); }
         .controls { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--divider-color); margin-top: 12px; padding-top: 12px; }
         .group .controls { margin-top: auto; }
         select { flex: 1; min-height: 52px; border: 0; border-radius: 999px; padding: 0 52px 0 16px; background: var(--secondary-background-color); color: var(--primary-text-color); font: inherit; }
@@ -909,10 +908,8 @@ class RecuairDashboard extends HTMLElement {
       const messages = this._hass.states[this._find(device, "_warnings", "sensor")]?.attributes?.messages || [];
       const filterMessage = messages.find((message) => /\b(filtry|filters?)\b/i.test(message)) || "";
       const days = filterMessage.match(/(\d+)\s*(?:dn[ůyuí]|dní|days?)/i)?.[1];
-      const remaining = this._state(this._find(device, "_filter_remaining", "sensor"), "");
-      const expired = remaining !== "" && Number(remaining) === 0;
-      const stopped = this._state(this._find(device, "_power", "binary_sensor"), "") === "off";
-      const label = expired ? this._t(stopped ? "filterStopped" : "filterExpired") : days ? this._t("filterDays", { days }) : this._t("filterChip");
+      const expired = this._filterExhausted(device);
+      const label = expired ? this._t("filterExpired") : days ? this._t("filterDays", { days }) : this._t("filterChip");
       chips.push(`<button class="notice-chip${expired ? " notice-error" : ""}" data-notice="filter" data-unit="${device.id}">${this._escape(label)}</button>`);
     }
     if (update?.attributes?.update_error) chips.push(`<span class="notice-chip">${this._t("updateFailed")}</span>`);
@@ -975,11 +972,16 @@ class RecuairDashboard extends HTMLElement {
     return text ? ` <span class="unit-status${warning || key === "statusUnavailable" ? " status-warning" : ""}">${this._escape(text)}</span>` : "";
   }
 
+  _filterExhausted(device) {
+    return Number(this._state(this._find(device, "_filter_remaining", "sensor"))) === 0;
+  }
+
   _deviceCard(device) {
     const co2 = this._find(device, "_co2", "sensor");
     const temperature = this._find(device, "_room_temperature", "sensor");
     const humidity = this._find(device, "_humidity", "sensor");
     const intensity = this._find(device, "_ventilation_intensity", "sensor");
+    const ventilationError = this._filterExhausted(device) && Number(this._state(intensity)) === 0;
     const mode = this._find(device, "_mode", "select");
     const light = this._find(device, "_light", "light");
     const selected = this._state(mode, "");
@@ -996,7 +998,7 @@ class RecuairDashboard extends HTMLElement {
         <div class="metric"><label>CO₂</label><strong>${this._value(co2, " ppm")}</strong></div>
         <div class="metric"><label>${this._t("temperature")}</label><strong>${this._value(temperature, " °C")}</strong></div>
         <div class="metric"><label>${this._t("humidity")}</label><strong>${this._value(humidity, " %")}</strong></div>
-        <div class="metric"><label>${this._t("power")}</label><strong>${this._value(intensity, " %")}</strong></div>
+        <div class="metric${ventilationError ? " metric-error" : ""}"><label>${this._t("power")}</label><strong>${this._value(intensity, " %")}</strong></div>
       </div>
       ${this._controls([device])}
     </article>`;

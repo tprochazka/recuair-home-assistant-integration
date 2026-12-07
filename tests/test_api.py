@@ -194,11 +194,11 @@ class RecuairApiTest(unittest.IsolatedAsyncioTestCase):
 
     def test_filter_life_tracks_exhaustion_and_external_reset(self) -> None:
         api = API.RecuairApi("unit", Session())
-        for remaining, ventilation, used, due, running in (
-            (100, 25, 0, False, True),
-            (27, 25, 73, False, True),
-            (0, 0, 100, True, False),
-            (0, 25, 100, True, True),
+        for remaining, ventilation, used, due, power_switch_target in (
+            (100, 25, 0, False, "off"),
+            (27, 25, 73, False, "off"),
+            (0, 0, 100, True, "off"),
+            (0, 0, 100, True, "auto"),
         ):
             with self.subTest(remaining=remaining, ventilation=ventilation):
                 soup = API.BeautifulSoup(f"""
@@ -207,13 +207,14 @@ class RecuairApiTest(unittest.IsolatedAsyncioTestCase):
                   <span>Intenzita větrání</span><div class="bigText coText">
                     <div class="filterBox"><div style="width: {100 - ventilation}%"></div></div>
                   </div>
-                  <a href="javascript:postForm({{mode:'off'}}, '/', '');"><div class="logo_switch"></div></a>
+                  <a href="javascript:postForm({{mode:'{power_switch_target}'}}, '/', '');"><div class="logo_switch"></div></a>
                 """, "html.parser")
                 data = api._parse_data(soup)
                 self.assertEqual(data["filter_remaining"], remaining)
                 self.assertEqual(data["filter_status"], used)
                 self.assertIs(data["filter_reset_available"], due)
-                self.assertIs(data["power_on"], running)
+                self.assertEqual(data["ventilation_intensity"], ventilation)
+                self.assertIs(data["power_on"], power_switch_target == "off")
 
     def test_filter_width_outside_range_is_not_a_valid_reading(self) -> None:
         soup = API.BeautifulSoup("""

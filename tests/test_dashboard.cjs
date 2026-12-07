@@ -97,7 +97,9 @@ const filterCard = new ctx.Card();
 const filterStates = {
   "sensor.filter_remaining": { state: "0", attributes: { recuair_role: "filter_remaining" } },
   "binary_sensor.filter_replacement_needed": { state: "on", attributes: { recuair_role: "filter_replacement_needed" } },
-  "binary_sensor.power": { state: "off", attributes: { recuair_role: "power" } },
+  "binary_sensor.power": { state: "on", attributes: { recuair_role: "power" } },
+  "select.mode": { state: "auto", attributes: { recuair_role: "mode" } },
+  "sensor.ventilation_intensity": { state: "0", attributes: { recuair_role: "ventilation_intensity" } },
   "button.reset_filter_reminder": { state: "unknown", attributes: { recuair_role: "reset_filter_reminder" } },
 };
 filterCard._hass = {
@@ -108,7 +110,14 @@ filterCard._hass = {
 };
 const filterDevice = filterCard._devices()[0];
 assert.match(filterCard._notificationChips(filterDevice), /notice-error/);
+assert.match(filterCard._notificationChips(filterDevice), /Filter expired/);
+assert.equal(filterCard._deviceStatus(filterDevice), "");
+assert.match(filterCard._deviceCard(filterDevice), /class="metric metric-error"><label>Power<\/label><strong>0 %<\/strong>/);
+filterStates["sensor.ventilation_intensity"].state = "5";
+assert.doesNotMatch(filterCard._deviceCard(filterDevice), /metric-error/);
 filterStates["sensor.filter_remaining"].state = "5";
+filterStates["sensor.ventilation_intensity"].state = "0";
+assert.doesNotMatch(filterCard._deviceCard(filterDevice), /metric-error/);
 assert.doesNotMatch(filterCard._notificationChips(filterDevice), /notice-error/);
 assert.match(filterCard._notificationChips(filterDevice), /data-notice="filter"/);
 filterStates["sensor.filter_remaining"].state = "unknown";
