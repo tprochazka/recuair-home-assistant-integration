@@ -1,4 +1,10 @@
 {
+  "entity": {
+    "sensor": {
+      "filter_status": { "name": "Filter wear" },
+      "filter_remaining": { "name": "Remaining filter life" }
+    }
+  },
   "config": {
     "step": {
       "user": {

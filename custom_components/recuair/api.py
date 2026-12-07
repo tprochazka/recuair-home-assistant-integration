@@ -144,7 +144,7 @@ class RecuairApi:
                 data = self._parse_data(soup)
                 if not data.get("device_name") or not any(
                     key in data for key in (
-                        "room_temperature", "co2", "mode", "filter_status",
+                        "room_temperature", "co2", "mode", "filter_remaining",
                         "ventilation_intensity", "power_on",
                     )
                 ):
@@ -216,12 +216,15 @@ class RecuairApi:
             if filter_box:
                 filter_div = filter_box.find("div")
                 if filter_div and filter_div.has_attr("style"):
-                    style = filter_div["style"] # "width: 60%"
-                    try:
-                        value = int(style.split(":")[1].replace("%", "").strip())
-                        data["filter_status"] = 100 - value
-                    except (ValueError, IndexError):
-                        pass
+                    width = re.search(
+                        r"(?:^|;)\s*width\s*:\s*(\d{1,3})\s*%\s*(?:;|$)",
+                        filter_div["style"],
+                        re.IGNORECASE,
+                    )
+                    if width and (remaining := int(width[1])) <= 100:
+                        data["filter_remaining"] = remaining
+                        # Keep the original reading for existing entities and automations.
+                        data["filter_status"] = 100 - remaining
 
         # Ventilation Intensity
         vent_header = soup.find(
@@ -286,8 +289,10 @@ class RecuairApi:
         ]
         if warnings:
             data["warnings"] = warnings
-        data["filter_reset_available"] = (
-            data.get("filter_status", 1) <= 0
-            or any(_FILTER_WARNING_PATTERN.search(warning) for warning in warnings)
+        filter_exhausted = data.get("filter_remaining") == 0
+        data["filter_reset_available"] = filter_exhausted or any(
+            _FILTER_WARNING_PATTERN.search(warning) for warning in warnings
         )
+        if filter_exhausted and data.get("ventilation_intensity") == 0:
+            data["power_on"] = False
         return data

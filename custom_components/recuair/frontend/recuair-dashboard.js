@@ -909,8 +909,8 @@ class RecuairDashboard extends HTMLElement {
       const messages = this._hass.states[this._find(device, "_warnings", "sensor")]?.attributes?.messages || [];
       const filterMessage = messages.find((message) => /\b(filtry|filters?)\b/i.test(message)) || "";
       const days = filterMessage.match(/(\d+)\s*(?:dn[ůyuí]|dní|days?)/i)?.[1];
-      const remaining = this._state(this._find(device, "_filter_status", "sensor"), "");
-      const expired = remaining !== "" && Number.isFinite(Number(remaining)) && Number(remaining) <= 0;
+      const remaining = this._state(this._find(device, "_filter_remaining", "sensor"), "");
+      const expired = remaining !== "" && Number(remaining) === 0;
       const stopped = this._state(this._find(device, "_power", "binary_sensor"), "") === "off";
       const label = expired ? this._t(stopped ? "filterStopped" : "filterExpired") : days ? this._t("filterDays", { days }) : this._t("filterChip");
       chips.push(`<button class="notice-chip${expired ? " notice-error" : ""}" data-notice="filter" data-unit="${device.id}">${this._escape(label)}</button>`);

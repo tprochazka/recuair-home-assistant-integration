@@ -49,7 +49,7 @@ class RepairsTest(unittest.IsolatedAsyncioTestCase):
         self.entry = types.SimpleNamespace(entry_id="living", title="Living room")
         self.coordinator = types.SimpleNamespace(
             last_update_success=True, firmware_update_in_progress=False, maintenance_lock=asyncio.Lock(),
-            data={"filter_reset_available": True, "filter_status": 3},
+            data={"filter_reset_available": True, "filter_remaining": 3},
             api=types.SimpleNamespace(async_reset_filters=AsyncMock()),
             async_refresh=AsyncMock())
         self.hass = types.SimpleNamespace(data={"recuair": {"living": self.coordinator}},
@@ -64,10 +64,10 @@ class RepairsTest(unittest.IsolatedAsyncioTestCase):
     def test_warning_error_and_recovery(self):
         self.sync()
         self.assertEqual(self.registry.async_create_issue.call_args.kwargs["severity"], "warning")
-        self.coordinator.data["filter_status"] = 0
+        self.coordinator.data["filter_remaining"] = 0
         self.sync()
         self.assertEqual(self.registry.async_create_issue.call_args.kwargs["severity"], "error")
-        self.coordinator.data = {"filter_reset_available": False, "filter_status": 100}
+        self.coordinator.data = {"filter_reset_available": False, "filter_remaining": 100}
         self.sync()
         self.registry.async_delete_issue.assert_called_once_with(self.hass, "recuair", "filter_living")
 
@@ -80,9 +80,10 @@ class RepairsTest(unittest.IsolatedAsyncioTestCase):
         self.registry.async_delete_issue.assert_not_called()
         self.registry.async_create_issue.assert_not_called()
 
-    def test_invalid_percent_is_not_zero(self):
-        for value in (None, "", "unknown", "nan", "inf"):
-            self.assertFalse(self.module.filter_is_exhausted({"filter_status": value}))
+    def test_invalid_percent_never_confirms_or_marks_exhaustion(self):
+        for value in (None, "", "unknown", "nan", "inf", -1, 101):
+            self.assertFalse(self.module.filter_is_exhausted({"filter_remaining": value}))
+            self.assertFalse(self.module.filter_is_resolved({"filter_remaining": value}))
 
     async def test_opening_dialog_never_sends_reset(self):
         result = await self.flow.async_step_init()
@@ -93,7 +94,7 @@ class RepairsTest(unittest.IsolatedAsyncioTestCase):
     async def test_success_requires_fresh_confirmation(self):
         async def refresh():
             if self.coordinator.api.async_reset_filters.await_count:
-                self.coordinator.data = {"filter_reset_available": False, "filter_status": 100}
+                self.coordinator.data = {"filter_reset_available": False, "filter_remaining": 100}
         self.coordinator.async_refresh.side_effect = refresh
         result = await self.flow.async_step_confirm({})
         self.assertEqual(result["type"], "create_entry")
@@ -130,7 +131,7 @@ class RepairsTest(unittest.IsolatedAsyncioTestCase):
         self.coordinator.api.async_reset_filters.assert_not_awaited()
 
     async def test_already_resolved_issue_needs_no_command(self):
-        self.coordinator.data = {"filter_reset_available": False, "filter_status": 100}
+        self.coordinator.data = {"filter_reset_available": False, "filter_remaining": 100}
         self.assertEqual((await self.flow.async_step_confirm({}))["type"], "create_entry")
         self.coordinator.api.async_reset_filters.assert_not_awaited()
 
@@ -157,7 +158,7 @@ class RepairsTest(unittest.IsolatedAsyncioTestCase):
         async def refresh():
             await asyncio.sleep(0)
             if self.coordinator.api.async_reset_filters.await_count:
-                self.coordinator.data = {"filter_reset_available": False, "filter_status": 100}
+                self.coordinator.data = {"filter_reset_available": False, "filter_remaining": 100}
         self.coordinator.async_refresh.side_effect = refresh
         results = await asyncio.gather(self.flow.async_step_confirm({}), self.flow.async_step_confirm({}))
         self.assertTrue(all(result["type"] == "create_entry" for result in results))

@@ -1,7 +1,6 @@
 """Filter replacement repairs with an explicitly confirmed hardware reset."""
 from __future__ import annotations
 
-import math
 import voluptuous as vol
 
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
@@ -19,19 +18,19 @@ def filter_is_due(data: dict) -> bool:
 
 def filter_is_exhausted(data: dict) -> bool:
     try:
-        value = float(data.get("filter_status"))
+        value = float(data.get("filter_remaining"))
     except (TypeError, ValueError):
         return False
-    return math.isfinite(value) and value <= 0
+    return value == 0
 
 
 def filter_is_resolved(data: dict) -> bool:
     """Missing readings must never confirm a reset or dismiss an issue."""
     try:
-        value = float(data.get("filter_status"))
+        value = float(data.get("filter_remaining"))
     except (TypeError, ValueError):
         return False
-    return math.isfinite(value) and 0 < value <= 100 and not filter_is_due(data)
+    return 0 < value <= 100 and not filter_is_due(data)
 
 
 @callback

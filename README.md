@@ -52,6 +52,10 @@ Cards appear automatically for configured units and use Home Assistant room name
 
 Polling runs every **10 seconds while the dashboard is visible**, returning to the configured interval when all dashboards are hidden or closed. Firmware and filter chips provide access to maintenance actions; reset filter reminders after replacing the filters.
 
+**Remaining filter life** (`filter_remaining`) follows the unit's own display. It reads **100%** after a reset and **0%** when the filters are exhausted. Use it in dashboards and automations.
+
+The legacy `filter_status` sensor is labelled **Filter wear** and is disabled by default for new devices. Existing installations retain their entity IDs, enabled settings and **0% to 100%** wear scale.
+
 ## Updates
 
 HACS offers updates from **tagged releases**, not development-branch commits. Install the update and restart Home Assistant, then reload open dashboards. Manual users should replace `/config/custom_components/recuair/` with the latest release ZIP contents and restart.

@@ -192,6 +192,38 @@ class RecuairApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["warnings"], ["Filtry - vyměňte prosím"])
         self.assertTrue(data["filter_reset_available"])
 
+    def test_filter_life_tracks_exhaustion_and_external_reset(self) -> None:
+        api = API.RecuairApi("unit", Session())
+        for remaining, ventilation, used, due, running in (
+            (100, 25, 0, False, True),
+            (27, 25, 73, False, True),
+            (0, 0, 100, True, False),
+            (0, 25, 100, True, True),
+        ):
+            with self.subTest(remaining=remaining, ventilation=ventilation):
+                soup = API.BeautifulSoup(f"""
+                  <div><div><button onclick="showModal('filterModal')"></button></div></div>
+                  <div class="filterBox"><div style="width: {remaining}%;"></div></div>
+                  <span>Intenzita větrání</span><div class="bigText coText">
+                    <div class="filterBox"><div style="width: {100 - ventilation}%"></div></div>
+                  </div>
+                  <a href="javascript:postForm({{mode:'off'}}, '/', '');"><div class="logo_switch"></div></a>
+                """, "html.parser")
+                data = api._parse_data(soup)
+                self.assertEqual(data["filter_remaining"], remaining)
+                self.assertEqual(data["filter_status"], used)
+                self.assertIs(data["filter_reset_available"], due)
+                self.assertIs(data["power_on"], running)
+
+    def test_filter_width_outside_range_is_not_a_valid_reading(self) -> None:
+        soup = API.BeautifulSoup("""
+          <div><div><button onclick="showModal('filterModal')"></button></div></div>
+          <div class="filterBox"><div style="width: 101%"></div></div>
+        """, "html.parser")
+        data = API.RecuairApi("unit", Session())._parse_data(soup)
+        self.assertNotIn("filter_status", data)
+        self.assertNotIn("filter_remaining", data)
+
     async def test_http_200_error_or_incomplete_page_is_not_success(self):
         for html in ("", "<h1>Starting up</h1>", '<span class="deviceName">Obývák</span>', '<b>850 ppm</b>'):
             session = Session()

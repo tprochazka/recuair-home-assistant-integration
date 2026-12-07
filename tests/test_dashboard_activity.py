@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 
 class CoordinatorBase:
@@ -85,6 +85,19 @@ class DashboardActivityTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(c.update_interval.total_seconds(), 60)
         self.assertFalse(c._dashboard_clients)
 
+    async def test_one_refresh_publishes_all_readings_from_one_status_request(self):
+        readings = {"mode": "Auto", "light_intensity": 2, "co2": 820, "filter_remaining": 100}
+        get_data = AsyncMock(return_value=readings.copy())
+        self.coordinator.api = types.SimpleNamespace(get_data=get_data)
+        self.coordinator.async_dashboard_activity("phone", True)
+        self.coordinator.async_dashboard_activity("browser", True)
+
+        data = await self.coordinator._async_update_data()
+
+        get_data.assert_awaited_once_with()
+        self.assertEqual({key: data[key] for key in readings}, readings)
+        self.assertEqual(data["last_successful_update"], "now")
+
     async def test_unload_cancels_activity(self):
         c = self.coordinator
         c.async_dashboard_activity("phone", True)
@@ -129,7 +142,6 @@ class DashboardActivityTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("10 minutes", c._firmware_update_error)
 
     async def test_firmware_start_waits_for_filter_reset_lock(self):
-        from unittest.mock import AsyncMock
         c = self.coordinator
         c.maintenance_lock = asyncio.Lock()
         c._async_start_firmware_update = AsyncMock()

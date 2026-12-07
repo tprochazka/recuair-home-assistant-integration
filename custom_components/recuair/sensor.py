@@ -44,7 +44,17 @@ SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDescription(
         key="filter_status",
-        name="Filter Status",
+        name="Filter wear",
+        has_entity_name=True,
+        translation_key="filter_status",
+        native_unit_of_measurement="%",
+        entity_registry_enabled_default=False,
+    ),
+    SensorEntityDescription(
+        key="filter_remaining",
+        name="Remaining filter life",
+        has_entity_name=True,
+        translation_key="filter_remaining",
         native_unit_of_measurement="%",
     ),
     SensorEntityDescription(
@@ -124,7 +134,13 @@ class RecuairSensor(RecuairRoleMixin, CoordinatorEntity, SensorEntity):
         """Initialize the sensor."""
         super().__init__(coordinator)
         self.entity_description = description
-        self._attr_unique_id = sensor_unique_id(entry, description.key)
+        # Preserve the registry entry created by the first local test deployment.
+        registry_key = (
+            "filter_life_remaining"
+            if description.key == "filter_remaining"
+            else description.key
+        )
+        self._attr_unique_id = sensor_unique_id(entry, registry_key)
         self._attr_device_info = device_info
 
     @property

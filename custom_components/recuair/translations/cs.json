@@ -1,4 +1,10 @@
 {
+  "entity": {
+    "sensor": {
+      "filter_status": { "name": "Opotřebení filtru" },
+      "filter_remaining": { "name": "Zbývající životnost filtru" }
+    }
+  },
   "issues": {
     "filter_replacement": {
       "title": "Vyměňte filtry: {name}",

@@ -93,6 +93,30 @@ assert.ok(card.innerHTML.includes('&lt;img src=x onerror=&quot;bad()&quot;&gt; &
 assert.ok(!card.innerHTML.includes('<img src=x'));
 console.log("Dashboard regression checks passed (role lookup, group controls, escaped detail).");
 
+const filterCard = new ctx.Card();
+const filterStates = {
+  "sensor.filter_remaining": { state: "0", attributes: { recuair_role: "filter_remaining" } },
+  "binary_sensor.filter_replacement_needed": { state: "on", attributes: { recuair_role: "filter_replacement_needed" } },
+  "binary_sensor.power": { state: "off", attributes: { recuair_role: "power" } },
+  "button.reset_filter_reminder": { state: "unknown", attributes: { recuair_role: "reset_filter_reminder" } },
+};
+filterCard._hass = {
+  language: "en", states: filterStates, devices: { room: { name: "Test" } },
+  entities: Object.fromEntries(Object.keys(filterStates).map(entity_id => [
+    entity_id, { entity_id, platform: "recuair", device_id: "room" },
+  ])),
+};
+const filterDevice = filterCard._devices()[0];
+assert.match(filterCard._notificationChips(filterDevice), /notice-error/);
+filterStates["sensor.filter_remaining"].state = "5";
+assert.doesNotMatch(filterCard._notificationChips(filterDevice), /notice-error/);
+assert.match(filterCard._notificationChips(filterDevice), /data-notice="filter"/);
+filterStates["sensor.filter_remaining"].state = "unknown";
+assert.doesNotMatch(filterCard._notificationChips(filterDevice), /notice-error/);
+filterStates["sensor.filter_remaining"].state = "100";
+filterStates["binary_sensor.filter_replacement_needed"].state = "off";
+assert.equal(filterCard._notificationChips(filterDevice), "");
+
 // HA preserves capability roles while removing normal extras during an outage.
 for (const entity of Object.values(card._hass.states)) entity.state = "unavailable";
 assert.equal(card._find(device, "_co2", "sensor"), "sensor.co2");
